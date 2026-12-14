@@ -12,9 +12,9 @@ It is written in plain Python with no dependencies.
 
 **What it is for, and what it is not.** glassbox computes on single
 numbers, one at a time, where PyTorch and the like compute on whole arrays.
-That makes it far slower and limits it to small networks.
-It is the price of its purpose: every step of the calculation is a thing
-that can be recorded, drawn and clicked. It is a tool for seeing how
+That makes it far slower and limits it to small networks. However,
+it is the price of its purpose: every step of the calculation is a thing
+that you can play with, it can be recorded, drawn and clicked. It is a tool for seeing how
 learning works, not for training large models.
 
 ## Try it
