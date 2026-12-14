@@ -1,0 +1,136 @@
+"""The doctor: looks at a model while it trains and says what is going
+wrong, in words.
+
+Each check is a rule of thumb with a threshold, written at the top of this
+file. They are right for small networks trained by gradient descent; a
+finding is a place to look, not a proof.
+"""
+
+import math
+
+from .engine import Value
+
+RISING = 1.5         # the loss is this many times its lowest so far
+TOO_LARGE = 0.1      # a step moves a layer by this share of its size
+TOO_SMALL = 5e-5     # a step moves every layer by less than this share...
+NOT_LEARNED = 0.5    # ...while the loss is still this share of the first
+EXPLODING = 100      # gradients are this many times those of the first check
+VANISHING = 1e-3     # a layer's gradients are this share of the largest layer's
+SATURATED = 0.99     # a tanh neuron answers beyond this for every input
+
+
+def _size(values):
+    return math.sqrt(sum(v * v for v in values))
+
+
+class Doctor:
+    def __init__(self, model, lr):
+        self.model = model
+        self.lr = lr
+        self.findings = []      # every finding so far
+        self._lowest = math.inf
+        self._first_loss = None
+        self._first_gradient = None
+
+    def check(self, step, loss, inputs=None):
+        """Look at the model now. Call it after loss.backward() and before
+        the optimizer's step(), so that the gradients are those of `loss`.
+
+        loss is a number, or the Value. inputs, optional, is a list of examples:
+        with it the hidden neurons are also checked for being stuck.
+
+        Returns the findings of this check, each a dict of "step", "kind",
+        "where" and "message"; they are also added to self.findings.
+        """
+        if isinstance(loss, Value):
+            loss = loss.data
+        found = []
+
+        def say(kind, where, message):
+            found.append({"step": step, "kind": kind, "where": where,
+                          "message": message})
+
+        layers = [layer.parameters() for layer in self.model.layers]
+        numbers = [x for ps in layers for p in ps for x in (p.data, p.grad)]
+        if not all(math.isfinite(x) for x in numbers + [loss]):
+            say("unstable", "",
+                "The loss, a parameter or a gradient is infinite or not a "
+                "number: the numbers have overflowed. Go back to before "
+                "this and lower the learning rate.")
+            self.findings += found
+            return found
+
+        if self._lowest > 0 and loss > RISING * self._lowest:
+            say("loss rising", "",
+                f"The loss is {loss:.3g}, {loss / self._lowest:.3g} times "
+                f"its lowest so far ({self._lowest:.3g}): training is going "
+                "backwards. The steps are probably too large; lower the "
+                "learning rate.")
+        self._lowest = min(self._lowest, loss)
+        if self._first_loss is None:
+            self._first_loss = loss
+
+        gradients = [_size([p.grad for p in ps]) for ps in layers]
+        weights = [_size([p.data for p in ps]) for ps in layers]
+        first = self._first_gradient is None
+        if first:
+            self._first_gradient = max(gradients)
+        elif max(gradients) > EXPLODING * self._first_gradient > 0:
+            say("exploding gradients", "",
+                f"The gradients are {max(gradients) / self._first_gradient:.3g} "
+                "times as large as at the first check, and each step is "
+                "larger than the last. Lower the learning rate.")
+
+        for i, g in enumerate(gradients, 1):
+            if g < VANISHING * max(gradients):
+                say("vanishing gradients", f"layer {i}",
+                    f"The gradients of layer {i} are {g:.1g}, against "
+                    f"{max(gradients):.1g} in the layer with the largest: "
+                    "almost nothing reaches it, so it has stopped learning. "
+                    "Often the neurons after it are stuck.")
+
+        moves = [self.lr * g / w if w else 0.0
+                 for g, w in zip(gradients, weights)]
+        if not first:
+            for i, move in enumerate(moves, 1):
+                if move > TOO_LARGE:
+                    say("steps too large", f"layer {i}",
+                        f"One step changes layer {i} by {move:.0%} of its "
+                        "size. Steps this large overshoot; lower the "
+                        "learning rate.")
+        # Small steps are right once the model has learned: the gradients
+        # are small near the bottom. They are a problem while it has not.
+        if max(moves) < TOO_SMALL and loss > NOT_LEARNED * self._first_loss:
+            say("steps too small", "",
+                f"One step changes no layer by more than {max(moves):.1g} "
+                f"of its size, and the loss is still {loss:.3g}: the model "
+                "is hardly moving. Raise the learning rate.")
+
+        if inputs:
+            for name, kind, message in self._stuck(inputs):
+                say(kind, name, message)
+
+        self.findings += found
+        return found
+
+    def _stuck(self, inputs):
+        """Hidden neurons that answer the same for every input."""
+        answers = {}
+        for xs in inputs:
+            for layer in self.model.layers[:-1]:
+                xs = layer(xs)
+                for neuron, out in zip(layer.neurons, xs):
+                    answers.setdefault(neuron.name, (neuron, []))[1].append(
+                        out.data)
+        for name, (neuron, outs) in answers.items():
+            if neuron.activation == "relu" and all(o == 0 for o in outs):
+                yield (name, "dead neuron",
+                       f"{name} answers 0 for every input. A relu neuron "
+                       "at 0 has the slope 0, so no gradient reaches its "
+                       "weights and it cannot recover.")
+            elif (neuron.activation == "tanh"
+                  and all(abs(o) > SATURATED for o in outs)):
+                yield (name, "saturated neuron",
+                       f"{name} answers beyond {SATURATED} or "
+                       f"-{SATURATED} for every input. tanh is flat there, "
+                       "so almost no gradient passes through it.")
