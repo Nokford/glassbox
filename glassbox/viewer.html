@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>glassbox</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+  --series: #257de0; --pos: #257de0; --neg: #ec4647; --mid: #efefef;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --series: #338ced; --pos: #338ced; --neg: #eb6263; --mid: #383838;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 20px; background: var(--page); color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+h1 { font-size: 20px; margin: 0 0 2px; }
+h2 { font-size: 14px; margin: 0 0 2px; }
+.sub { color: var(--ink2); margin: 0 0 10px; font-size: 13px; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 14px 0; }
+.controls input[type=range] { flex: 1 1 160px; max-width: 520px; accent-color: var(--series); }
+.controls output { font-variant-numeric: tabular-nums; min-width: 15em; }
+button {
+  font: inherit; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--axis); border-radius: 6px; padding: 5px 14px;
+  min-width: 5em; cursor: pointer;
+}
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 14px 16px;
+}
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 16px; }
+.scroll { overflow-x: auto; }
+#graph { display: block; min-width: 1100px; width: 100%; height: auto; }
+#graph text { fill: var(--ink); font-size: 11px; pointer-events: none; }
+#graph text.name { font-weight: 600; }
+#graph text.grad { fill: var(--ink2); }
+#graph .node rect.box { fill: var(--surface); stroke: var(--axis); stroke-width: 1; }
+#graph .node.param rect.box { stroke: var(--series); stroke-width: 2; }
+#graph .node rect.bar { fill: var(--series); }
+#graph .node { cursor: pointer; outline: none; }
+#graph .node:hover rect.box, #graph .node:focus-visible rect.box { stroke: var(--ink); stroke-width: 2; }
+#graph .edge { fill: none; stroke: var(--axis); stroke-width: 1.2; }
+#graph.has-sel .edge { opacity: 0.25; }
+#graph.has-sel .node { opacity: 0.4; }
+#graph.has-sel .edge.on { opacity: 1; stroke: var(--series); stroke-width: 2.5; }
+#graph.has-sel .node.on { opacity: 1; }
+#graph .node.sel rect.box { stroke: var(--ink); stroke-width: 2.5; }
+.key { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--ink2); font-size: 12px; margin-top: 8px; align-items: center; }
+.key span { display: inline-flex; align-items: center; gap: 6px; }
+.swatch { display: inline-block; width: 22px; height: 12px; border-radius: 3px; border: 1px solid var(--axis); }
+.swatch.param { border: 2px solid var(--series); }
+.swatch.bar { border: 0; height: 3px; border-radius: 0; background: var(--series); }
+.scale { width: 90px; height: 10px; border-radius: 2px; background: linear-gradient(90deg, var(--neg), var(--mid), var(--pos)); }
+.mark { display: inline-block; width: 9px; height: 9px; }
+.mark.pos { border-radius: 50%; background: var(--ink); }
+.mark.neg { background: var(--surface); border: 2px solid var(--ink); }
+.mark.probe { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ink); }
+#explain p { margin: 6px 0; }
+#explain .num { font-variant-numeric: tabular-nums; font-weight: 600; }
+#explain .path { color: var(--ink2); font-size: 12.5px; overflow-wrap: anywhere; }
+#loss { display: block; width: 100%; height: auto; }
+#loss text { fill: var(--ink2); font-size: 11px; font-variant-numeric: tabular-nums; }
+#loss .gridline { stroke: var(--grid); stroke-width: 1; }
+#loss .baseline { stroke: var(--axis); stroke-width: 1; }
+#loss .line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+#loss .flag { fill: var(--ink); }
+#loss .now { stroke: var(--ink2); stroke-width: 1; }
+#loss .hover { stroke: var(--axis); stroke-width: 1; stroke-dasharray: 3 3; }
+#loss .dot { stroke: var(--surface); stroke-width: 2; }
+#timelines { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; font-size: 13px; }
+#timelines button { display: inline-flex; align-items: center; gap: 8px; }
+#timelines button[aria-pressed=true] { border: 2px solid var(--ink); padding: 4px 13px; }
+.stroke { display: inline-block; width: 18px; border-top: 3px solid; border-radius: 2px; }
+.flag-key { display: inline-block; border: 5px solid transparent; border-bottom: 8px solid var(--ink); border-top: 0; }
+#tip .trow { display: flex; align-items: center; gap: 6px; }
+#doctor-card p { margin: 6px 0; }
+#doctor-card .kind { font-weight: 600; }
+#doctor-summary button { padding: 2px 10px; font-size: 12px; }
+#surface { display: block; width: 100%; max-width: 340px; aspect-ratio: 1; border-radius: 4px; }
+#tip {
+  position: fixed; pointer-events: none; display: none; z-index: 5;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--axis);
+  border-radius: 6px; padding: 5px 9px; font-size: 12px;
+  font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+}
+#tip b { display: block; font-size: 13px; }
+#thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 8px; }
+#thumbs button { min-width: 0; padding: 5px 2px 3px; display: grid; justify-items: center; gap: 2px; font-size: 12px; font-variant-numeric: tabular-nums; }
+#thumbs button[aria-pressed=true] { border: 2px solid var(--ink); padding: 4px 1px 2px; }
+#thumbs canvas { width: 44px; height: 44px; image-rendering: pixelated; border-radius: 3px; }
+#neurons { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 8px; }
+#neurons canvas { width: 100%; aspect-ratio: 1; image-rendering: pixelated; border-radius: 3px; }
+.pair { display: flex; gap: 16px; }
+.pair figure { margin: 0; flex: 1; max-width: 140px; color: var(--ink2); font-size: 12px; }
+.pair canvas { width: 100%; aspect-ratio: 1; image-rendering: pixelated; border-radius: 4px; border: 1px solid var(--border); }
+#bars { display: grid; grid-template-columns: auto 1fr auto; gap: 3px 8px; align-items: center; margin-top: 10px; font-size: 12px; font-variant-numeric: tabular-nums; }
+#bars .track { height: 10px; }
+#bars .fill { height: 100%; background: var(--series); border-radius: 0 4px 4px 0; min-width: 1px; }
+#bars .right { font-weight: 700; }
+details { margin-top: 8px; font-size: 12px; color: var(--ink2); }
+table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+td, th { padding: 2px 12px 2px 0; text-align: right; }
+</style>
+</head>
+<body>
+<h1 id="title"></h1>
+<p class="sub" id="intro"></p>
+
+<div id="timelines" role="group" aria-label="Timeline"></div>
+<div class="controls">
+  <button id="play" type="button">Play</button>
+  <input id="slider" type="range" min="0" value="0" step="1" aria-label="Recorded step">
+  <output id="readout"></output>
+</div>
+
+<div class="card" id="graph-card">
+  <h2>The calculation for one example</h2>
+  <p class="sub">Read left to right: inputs and parameters are combined, step by step, into the loss (how wrong the model is). Each box shows its value and, below it, its gradient.</p>
+  <div class="scroll"><svg id="graph" role="group" aria-label="Computation graph"></svg></div>
+  <div class="key">
+    <span><i class="swatch param"></i>parameter (what training changes)</span>
+    <span><i class="swatch"></i>input or operation</span>
+    <span><i class="swatch bar"></i>size of the gradient, against the largest at this step</span>
+  </div>
+</div>
+
+<div class="row" id="first-row">
+  <div class="card" id="explain-card">
+    <h2>The selected value</h2>
+    <div id="explain"></div>
+  </div>
+  <div class="card" id="loss-card">
+    <h2>Loss</h2>
+    <p class="sub">How wrong the model is; lower is better. Click the chart to jump to a step.</p>
+    <svg id="loss" viewBox="0 0 360 210" role="img" aria-label="Loss at each recorded step"></svg>
+    <div class="key" id="loss-key"></div>
+    <details><summary>Show as a table</summary><table id="loss-table"></table></details>
+  </div>
+  <div class="card" id="surface-card">
+    <h2>What the model answers</h2>
+    <p class="sub">Its output for every point of the plane, with the training examples on top.</p>
+    <canvas id="surface" width="420" height="420"></canvas>
+    <div class="key">
+      <span>&minus;1 <i class="scale"></i> +1</span>
+      <span><i class="mark pos"></i>target +1</span>
+      <span><i class="mark neg"></i>target &minus;1</span>
+      <span id="probe-key"><i class="mark probe"></i>the example in the graph</span>
+    </div>
+  </div>
+</div>
+<div class="row" id="doctor-row">
+  <div class="card" id="doctor-card">
+    <h2>What the doctor found</h2>
+    <p class="sub">At each recorded step the model is checked: is the loss rising, are the gradients exploding or vanishing, are neurons stuck, are the steps too large or too small.</p>
+    <p id="doctor-summary"></p>
+    <div id="findings"></div>
+  </div>
+</div>
+<div class="row" id="digits-row">
+  <div class="card">
+    <h2>Images the model has never seen</h2>
+    <p class="sub">Under each is the model's answer at this step. Click one to look closer.</p>
+    <div id="thumbs"></div>
+  </div>
+  <div class="card">
+    <h2>The selected image</h2>
+    <div class="pair">
+      <figure><canvas id="ex-img" width="8" height="8"></canvas><figcaption>what the model is given</figcaption></figure>
+      <figure><canvas id="ex-sal" width="8" height="8"></canvas><figcaption>the gradient of each pixel</figcaption></figure>
+    </div>
+    <p class="sub" style="margin-top:8px">Gradient: blue where more ink would raise the loss, red where it would lower it, grey where it makes no difference.</p>
+    <div id="bars"></div>
+  </div>
+  <div class="card">
+    <h2>What each hidden neuron looks for</h2>
+    <p class="sub">The weight a neuron gives each pixel: ink on blue raises the neuron, ink on red lowers it. They start as random noise and change as the model learns.</p>
+    <div id="neurons"></div>
+    <div class="key"><span>most negative <i class="scale"></i> most positive</span></div>
+  </div>
+</div>
+<div id="tip"></div>
+
+<script id="data" type="application/json">__GLASSBOX_DATA__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const S = D.structure;
+/* A timeline is the main run, or a branch: the main run up to the step it
+   leaves at, then its own frames. */
+const TL = D.timelines.map(t => ({
+  name: t.name, from: t.from, own: t.frames,
+  frames: t.from === null ? t.frames
+        : D.timelines[0].frames.filter(f => f.step <= t.from).concat(t.frames),
+}));
+let tl = 0, F = TL[0].frames;
+const $ = id => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+let cur = 0, sel = null, timer = null;
+
+const fmt = x => {
+  if (x === null || x === undefined || !Number.isFinite(x)) return "overflow";
+  if (x === 0) return "0";
+  const a = Math.abs(x);
+  const s = (a >= 1e4 || a < 1e-3) ? x.toExponential(2) : String(Number(x.toPrecision(3)));
+  return s.replace("-", "−");
+};
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const el = (tag, attrs, parent, text) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+};
+const html = (tag, parent, text, cls) => {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  parent.appendChild(e);
+  return e;
+};
+const tip = $("tip");
+const showTip = (ev, strong, rest, rows) => {
+  tip.textContent = "";
+  html("b", tip, strong);
+  html("span", tip, rest);
+  for (const r of rows || []) {
+    const row = html("div", tip, undefined, "trow");
+    html("i", row, undefined, "stroke").style.borderColor = r.color;
+    html("span", row, r.text);
+  }
+  tip.style.display = "block";
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(ev.clientX + 14, innerWidth - w - 8) + "px";
+  tip.style.top = Math.max(ev.clientY - h - 10, 8) + "px";
+};
+const hideTip = () => { tip.style.display = "none"; };
+
+document.title = D.title;
+$("title").textContent = D.title;
+$("slider").max = F.length - 1;
+
+/* ---------- the graph ---------- */
+const OPS = {"+": "+", "-": "−", "*": "×", "/": "÷", "neg": "−x"};
+const opName = op => op.startsWith("**") ? "^" + op.slice(2) : (OPS[op] || op);
+let G = null;
+
+function buildGraph() {
+  const N = S.ops.length, W = 100, H = 54, DX = 138, DY = 64, PAD = 10;
+  const parents = Array.from({length: N}, () => []);
+  const children = Array.from({length: N}, () => []);
+  S.edges.forEach(([p, c], k) => { parents[c].push({n: p, k}); children[p].push({n: c, k}); });
+
+  // Columns: an operation sits one column after its latest parent; a leaf
+  // sits just before the first operation that uses it.
+  const depth = new Array(N).fill(0);
+  for (let i = 0; i < N; i++)
+    if (parents[i].length) depth[i] = 1 + Math.max(...parents[i].map(e => depth[e.n]));
+  for (let i = 0; i < N; i++)
+    if (!parents[i].length && children[i].length)
+      depth[i] = Math.min(...children[i].map(e => depth[e.n])) - 1;
+  const cols = [];
+  for (let i = 0; i < N; i++) (cols[depth[i]] = cols[depth[i]] || []).push(i);
+  for (let d = 0; d < cols.length; d++) cols[d] = cols[d] || [];
+
+  // Rows: put each box near the boxes it is joined to, a few sweeps.
+  const row = new Array(N);
+  const place = c => c.forEach((n, j) => { row[n] = j - (c.length - 1) / 2; });
+  cols.forEach(place);
+  for (let it = 0; it < 8; it++) {
+    for (const c of (it % 2 ? cols.slice().reverse() : cols)) {
+      const key = new Map(c.map(n => {
+        const nb = parents[n].concat(children[n]).map(e => row[e.n]);
+        return [n, nb.length ? nb.reduce((a, b) => a + b) / nb.length : row[n]];
+      }));
+      c.sort((a, b) => key.get(a) - key.get(b));
+      place(c);
+    }
+  }
+  const tallest = Math.max(...cols.map(c => c.length));
+  const X = n => PAD + depth[n] * DX;
+  const Y = n => PAD + (row[n] + (tallest - 1) / 2) * DY;
+
+  const svg = $("graph");
+  svg.setAttribute("viewBox", `0 0 ${PAD * 2 + (cols.length - 1) * DX + W} ${PAD * 2 + (tallest - 1) * DY + H}`);
+  const edges = S.edges.map(([p, c]) => {
+    const x1 = X(p) + W, y1 = Y(p) + H / 2, x2 = X(c), y2 = Y(c) + H / 2, m = (x1 + x2) / 2;
+    return el("path", {class: "edge", d: `M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}`}, svg);
+  });
+  const nodes = [];
+  for (let n = 0; n < N; n++) {
+    const leaf = !parents[n].length;
+    const param = leaf && /\.(w\d+|b)$/.test(S.labels[n]);
+    const name = S.labels[n] || (leaf ? "constant" : opName(S.ops[n]));
+    const g = el("g", {class: "node" + (param ? " param" : ""), transform: `translate(${X(n)},${Y(n)})`,
+                       tabindex: 0, role: "button"}, svg);
+    el("rect", {class: "box", width: W, height: H, rx: 6}, g);
+    el("text", {class: "name", x: 8, y: 16}, g, name);
+    const value = el("text", {x: 8, y: 31}, g);
+    const grad = el("text", {class: "grad", x: 8, y: 45}, g);
+    const bar = el("rect", {class: "bar", x: 6, y: H - 5, height: 3, width: 0}, g);
+    g.addEventListener("click", () => select(n));
+    g.addEventListener("keydown", ev => {
+      if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); select(n); }
+    });
+    nodes.push({g, value, grad, bar, name, param, leaf});
+  }
+  G = {N, W, parents, children, edges, nodes, root: N - 1};
+}
+
+function select(n) {
+  sel = sel === n ? null : n;
+  const svg = $("graph");
+  svg.classList.toggle("has-sel", sel !== null);
+  const on = new Set();
+  if (sel !== null) {
+    const todo = [sel];
+    on.add(sel);
+    while (todo.length)
+      for (const e of G.children[todo.pop()])
+        if (!on.has(e.n)) { on.add(e.n); todo.push(e.n); }
+  }
+  G.nodes.forEach((nd, i) => {
+    nd.g.classList.toggle("on", on.has(i));
+    nd.g.classList.toggle("sel", i === sel);
+  });
+  S.edges.forEach(([p, c], k) => G.edges[k].classList.toggle("on", on.has(p) && on.has(c)));
+  explain();
+}
+
+function drawGraph() {
+  const f = F[cur];
+  const biggest = Math.max(...f.grad.map(Math.abs)) || 1;
+  G.nodes.forEach((nd, i) => {
+    nd.value.textContent = fmt(f.data[i]);
+    nd.grad.textContent = "grad " + fmt(f.grad[i]);
+    nd.bar.setAttribute("width", (G.W - 12) * Math.abs(f.grad[i]) / biggest);
+    nd.g.setAttribute("aria-label", `${nd.name}, value ${fmt(f.data[i])}, gradient ${fmt(f.grad[i])}`);
+  });
+}
+
+/* Every way from a value to the loss, as lists of edge numbers. */
+function pathsToRoot(n, limit) {
+  const out = [];
+  const walk = (v, path) => {
+    if (out.length > limit) return;
+    if (v === G.root) { out.push(path); return; }
+    for (const e of G.children[v]) walk(e.n, path.concat(e.k));
+  };
+  walk(n, []);
+  return out;
+}
+
+function explain() {
+  const box = $("explain");
+  box.textContent = "";
+  if (sel === null) {
+    html("p", box, "Click a box in the graph. This panel then shows what the value is, how it was computed, and how its gradient is the product of the slopes along the way to the loss.", "sub");
+    return;
+  }
+  const f = F[cur], nd = G.nodes[sel], g = f.grad[sel];
+  const kind = nd.param ? "a parameter" : nd.leaf ? "an input" : sel === G.root ? "the result" : "an operation";
+  const p1 = html("p", box);
+  html("span", p1, nd.name, "num");
+  html("span", p1, ` (${kind}) has the value `);
+  html("span", p1, fmt(f.data[sel]), "num");
+  html("span", p1, " and the gradient ");
+  html("span", p1, fmt(g), "num");
+  html("span", p1, ".");
+
+  if (!nd.leaf) {
+    const args = G.parents[sel].map(e => fmt(f.data[e.n]));
+    const op = S.ops[sel];
+    const how = args.length === 2 ? `${args[0]} ${opName(op)} ${args[1]}`
+              : op.startsWith("**") ? `${args[0]} ^ ${op.slice(2)}`
+              : op === "neg" ? `−(${args[0]})` : `${op}(${args[0]})`;
+    html("p", box, `Computed as ${how} = ${fmt(f.data[sel])}.`);
+  }
+  if (sel === G.root) {
+    html("p", box, "This is the loss for the example. Its own gradient is 1; every other gradient says how that value moves the loss.");
+    return;
+  }
+  html("p", box, `Meaning: if this value grew by 0.01, the loss would change by about ${fmt(g * 0.01)}.` +
+       (nd.param ? ` Training moves it the other way: ${g > 0 ? "down" : g < 0 ? "up" : "nowhere"}.` : ""));
+
+  const LIMIT = 200, paths = pathsToRoot(sel, LIMIT);
+  if (paths.length > LIMIT) {
+    html("p", box, "More than 200 ways lead from here to the loss; the gradient is the sum over all of them.");
+    return;
+  }
+  const products = paths.map(p => p.reduce((a, k) => a * f.local[k], 1));
+  html("p", box, paths.length === 1
+       ? "Chain rule: one way leads from here to the loss. Multiply the slope of each step on it:"
+       : `Chain rule: ${paths.length} ways lead from here to the loss. Multiply the slopes along each, then add:`);
+  paths.slice(0, 3).forEach((p, i) => {
+    html("p", box, p.map(k => fmt(f.local[k])).join(" × ") + " = " + fmt(products[i]), "path");
+  });
+  if (paths.length > 3) html("p", box, `… and ${paths.length - 3} more.`, "path");
+  const p2 = html("p", box, paths.length === 1 ? "That product is the gradient: " : "Their sum is the gradient: ");
+  html("span", p2, fmt(products.reduce((a, b) => a + b, 0)), "num");
+  html("span", p2, ".");
+}
+
+/* ---------- the loss chart ---------- */
+const L = {l: 46, r: 12, t: 10, b: 28, w: 360, h: 210};
+const COLORS = ["--s1", "--s2", "--s3", "--s4"];
+const allSteps = TL.flatMap(t => t.own.map(f => f.step));
+const stepMin = Math.min(...allSteps), stepMax = Math.max(...allSteps);
+const allLosses = TL.flatMap(t => t.own.map(f => f.loss));
+const finiteLosses = allLosses.filter(v => v !== null);
+/* A run that blows up would flatten every other line: the axis stops at
+   the highest loss of the first run, or three times its first loss if that
+   is less, and what is above is drawn along the top. */
+const lossCap = Math.min(Math.max(...TL[0].own.map(f => f.loss).filter(v => v !== null), 0),
+                         3 * (TL[0].frames[0].loss || 1)) || 1;
+const lossMax = Math.min(Math.max(...finiteLosses, 0), lossCap) * 1.05 || 1;
+const lossCut = finiteLosses.length < allLosses.length || Math.max(...finiteLosses) > lossCap;
+const lx = step => L.l + (stepMax > stepMin ? (step - stepMin) / (stepMax - stepMin) : 0.5) * (L.w - L.l - L.r);
+const ly = v => L.t + (1 - (v === null ? lossMax : Math.min(v, lossMax)) / lossMax) * (L.h - L.t - L.b);
+const nearestFrame = step => {
+  let best = 0;
+  F.forEach((f, i) => { if (Math.abs(f.step - step) < Math.abs(F[best].step - step)) best = i; });
+  return best;
+};
+let lossNow, lossDot, lossHover, lossFlags;
+
+function buildLoss() {
+  const svg = $("loss");
+  for (let i = 0; i <= 4; i++) {
+    const v = lossMax * i / 4, y = ly(v);
+    el("line", {class: i ? "gridline" : "baseline", x1: L.l, x2: L.w - L.r, y1: y, y2: y}, svg);
+    el("text", {x: L.l - 6, y: y + 4, "text-anchor": "end"}, svg, fmt(v));
+  }
+  el("text", {x: L.l, y: L.h - 8}, svg, "step " + stepMin);
+  el("text", {x: L.w - L.r, y: L.h - 8, "text-anchor": "end"}, svg, "step " + stepMax);
+  lossHover = el("line", {class: "hover", y1: L.t, y2: L.h - L.b, visibility: "hidden"}, svg);
+  lossNow = el("line", {class: "now", y1: L.t, y2: L.h - L.b}, svg);
+  TL.forEach((t, i) => {
+    // A branch is drawn from the frame it leaves the main run at.
+    const fork = t.frames[t.frames.length - t.own.length - 1];
+    const pts = (fork ? [fork] : []).concat(t.own);
+    el("path", {class: "line", style: `stroke: var(${COLORS[i]})`,
+                d: pts.map((f, k) => (k ? "L" : "M") + lx(f.step) + "," + ly(f.loss)).join(" ")}, svg);
+  });
+  lossFlags = el("g", {}, svg);
+  lossDot = el("circle", {class: "dot", r: 4.5}, svg);
+  const hit = el("rect", {x: L.l, y: L.t, width: L.w - L.l - L.r, height: L.h - L.t - L.b,
+                          fill: "transparent", style: "cursor:pointer"}, svg);
+  const nearest = ev => {
+    const r = svg.getBoundingClientRect();
+    const x = (ev.clientX - r.left) / r.width * L.w;
+    return nearestFrame(stepMin + (x - L.l) / (L.w - L.l - L.r) * (stepMax - stepMin));
+  };
+  hit.addEventListener("pointermove", ev => {
+    const f = F[nearest(ev)];
+    lossHover.setAttribute("x1", lx(f.step));
+    lossHover.setAttribute("x2", lx(f.step));
+    lossHover.setAttribute("visibility", "visible");
+    const rows = TL.length < 2 ? [] : TL.map((t, k) => {
+      const same = t.frames.find(g => g.step === f.step);
+      return same && {color: css(COLORS[k]), text: `${t.name}: ${fmt(same.loss)}`};
+    }).filter(Boolean);
+    showTip(ev, fmt(f.loss), "loss at step " + f.step, rows);
+  });
+  hit.addEventListener("pointerleave", () => { lossHover.setAttribute("visibility", "hidden"); hideTip(); });
+  hit.addEventListener("click", ev => { if (timer) stop(); show(nearest(ev)); });
+
+  const key = $("loss-key");
+  if (TL.length > 1) TL.forEach((t, i) => {
+    const item = html("span", key);
+    html("i", item, undefined, "stroke").style.borderColor = `var(${COLORS[i]})`;
+    html("span", item, t.name);
+  });
+  if (hasDoctor) {
+    const item = html("span", key);
+    html("i", item, undefined, "flag-key");
+    html("span", item, "the doctor found a problem");
+  }
+  if (lossCut) html("span", key, `Losses above ${fmt(lossMax)} are cut off at the top.`);
+}
+
+/* What in the chart belongs to the chosen timeline. */
+function refreshLoss() {
+  lossDot.setAttribute("style", `fill: var(${COLORS[tl]})`);
+  lossFlags.textContent = "";
+  const y = L.h - L.b;
+  for (const f of F)
+    if ((f.findings || []).length)
+      el("path", {class: "flag", d: `M${lx(f.step)},${y + 2} l3,5 l-6,0 z`}, lossFlags);
+  const table = $("loss-table");
+  table.textContent = "";
+  const head = html("tr", table);
+  html("th", head, "step");
+  html("th", head, "loss");
+  for (const f of F) {
+    const tr = html("tr", table);
+    html("td", tr, String(f.step));
+    html("td", tr, fmt(f.loss));
+  }
+}
+
+function drawLoss() {
+  const x = lx(F[cur].step);
+  lossNow.setAttribute("x1", x);
+  lossNow.setAttribute("x2", x);
+  lossDot.setAttribute("cx", x);
+  lossDot.setAttribute("cy", ly(F[cur].loss));
+}
+
+/* ---------- timelines ---------- */
+function buildTimelines() {
+  const box = $("timelines");
+  if (TL.length < 2) { box.style.display = "none"; return; }
+  html("span", box, "Timeline:");
+  TL.forEach((t, i) => {
+    const b = html("button", box);
+    b.type = "button";
+    html("i", b, undefined, "stroke").style.borderColor = `var(${COLORS[i]})`;
+    html("span", b, t.from === null ? t.name : `${t.name} (leaves at step ${t.from})`);
+    b.addEventListener("click", () => setTimeline(i));
+    t.button = b;
+  });
+}
+
+/* Change timeline and stay at the same step, or the nearest it has. */
+function setTimeline(i) {
+  const step = F[cur].step;
+  if (timer) stop();
+  tl = i;
+  F = TL[i].frames;
+  $("slider").max = F.length - 1;
+  TL.forEach((t, k) => { if (t.button) t.button.setAttribute("aria-pressed", k === i); });
+  refreshLoss();
+  show(nearestFrame(step));
+}
+
+/* ---------- the doctor ---------- */
+const hasDoctor = TL.some(t => t.own.some(f => f.findings));
+
+function drawDoctor() {
+  const bad = F.map((f, i) => i).filter(i => (F[i].findings || []).length);
+  const summary = $("doctor-summary");
+  summary.textContent = "";
+  if (!bad.length) {
+    html("span", summary, "No problem found at any recorded step of this timeline.");
+  } else {
+    html("span", summary, `Problems at ${bad.length} of ${F.length} recorded steps of this timeline, the first at step ${F[bad[0]].step}. `);
+    const b = html("button", summary, "Go to the first");
+    b.type = "button";
+    b.addEventListener("click", () => { if (timer) stop(); show(bad[0]); });
+  }
+  const box = $("findings");
+  box.textContent = "";
+  const found = F[cur].findings || [];
+  if (!found.length) {
+    html("p", box, `Step ${F[cur].step}: nothing wrong found.`, "sub");
+    return;
+  }
+  html("p", box, `Step ${F[cur].step}:`, "sub");
+  for (const f of found) {
+    const p = html("p", box);
+    html("span", p, "⚠ " + f.kind + (f.where ? ", " + f.where : "") + ". ", "kind");
+    html("span", p, f.message);
+  }
+}
+
+/* ---------- the surface ---------- */
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const mix = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`;
+const probe = () => {
+  if (!S || !D.points) return null;
+  const x0 = S.labels.indexOf("x0"), x1 = S.labels.indexOf("x1");
+  return x0 < 0 || x1 < 0 ? null : [F[0].data[x0], F[0].data[x1]];
+};
+
+function drawSurface() {
+  const grid = F[cur].surface, cv = $("surface"), ctx = cv.getContext("2d");
+  const n = grid.length, size = cv.width, cell = size / n;
+  const pos = rgb(css("--pos")), neg = rgb(css("--neg")), mid = rgb(css("--mid"));
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const v = Math.max(-1, Math.min(1, grid[j][i]));
+      ctx.fillStyle = mix(mid, v > 0 ? pos : neg, Math.abs(v));
+      ctx.fillRect(Math.floor(i * cell), Math.floor((n - 1 - j) * cell), Math.ceil(cell), Math.ceil(cell));
+    }
+  if (!D.points) return;
+  const [x0, x1, y0, y1] = D.extent, ink = css("--ink"), surf = css("--surface");
+  const px = x => (x - x0) / (x1 - x0) * size, py = y => (1 - (y - y0) / (y1 - y0)) * size;
+  ctx.lineWidth = 2;
+  for (const [x, y, t] of D.points) {
+    ctx.beginPath();
+    if (t > 0) {
+      ctx.arc(px(x), py(y), 6, 0, 2 * Math.PI);
+      ctx.fillStyle = ink; ctx.strokeStyle = surf;
+    } else {
+      ctx.rect(px(x) - 5, py(y) - 5, 10, 10);
+      ctx.fillStyle = surf; ctx.strokeStyle = ink;
+    }
+    ctx.fill(); ctx.stroke();
+  }
+  const p = probe();
+  if (p) {
+    ctx.beginPath();
+    ctx.arc(px(p[0]), py(p[1]), 12, 0, 2 * Math.PI);
+    ctx.strokeStyle = ink; ctx.lineWidth = 2.5; ctx.stroke();
+  }
+}
+
+function buildSurface() {
+  const cv = $("surface");
+  cv.addEventListener("pointermove", ev => {
+    const grid = F[cur].surface, n = grid.length, r = cv.getBoundingClientRect();
+    const i = Math.min(n - 1, Math.floor((ev.clientX - r.left) / r.width * n));
+    const j = Math.min(n - 1, Math.floor((1 - (ev.clientY - r.top) / r.height) * n));
+    let where = "";
+    if (D.extent) {
+      const [x0, x1, y0, y1] = D.extent;
+      where = ` at (${fmt(x0 + (x1 - x0) * i / (n - 1))}, ${fmt(y0 + (y1 - y0) * j / (n - 1))})`;
+    }
+    showTip(ev, fmt(grid[j][i]), "model output" + where);
+  });
+  cv.addEventListener("pointerleave", hideTip);
+  if (!probe()) $("probe-key").style.display = "none";
+}
+
+/* ---------- images: examples, one of them closer, hidden neurons ---------- */
+let ex = 0;
+const thumbs = [], neuronCanvases = [];
+
+/* A square grid of numbers on a canvas: ink for an image, blue and red for
+   numbers of either sign. */
+function paint(cv, values, scale, signed) {
+  const n = Math.round(Math.sqrt(values.length));
+  if (cv.width !== n) { cv.width = n; cv.height = n; }
+  const ctx = cv.getContext("2d");
+  const pos = rgb(css("--pos")), neg = rgb(css("--neg")), mid = rgb(css("--mid"));
+  const ink = rgb(css("--ink")), surf = rgb(css("--surface"));
+  values.forEach((v, i) => {
+    const t = Math.max(-1, Math.min(1, v / (scale || 1)));
+    ctx.fillStyle = signed ? mix(mid, t > 0 ? pos : neg, Math.abs(t)) : mix(surf, ink, Math.max(0, t));
+    ctx.fillRect(i % n, Math.floor(i / n), 1, 1);
+  });
+}
+const largest = values => Math.max(...values.map(Math.abs));
+const best = probs => probs.indexOf(Math.max(...probs));
+
+function buildDigits() {
+  D.examples.forEach((e, i) => {
+    const b = html("button", $("thumbs"));
+    b.type = "button";
+    const cv = html("canvas", b), label = html("span", b);
+    b.addEventListener("click", () => { ex = i; drawDigits(); });
+    thumbs.push({b, cv, label});
+  });
+  (F[0].neurons || []).forEach((w, i) => {
+    const cv = html("canvas", $("neurons"));
+    cv.addEventListener("pointermove", ev => {
+      const r = cv.getBoundingClientRect(), n = cv.width;
+      const x = Math.min(n - 1, Math.floor((ev.clientX - r.left) / r.width * n));
+      const y = Math.min(n - 1, Math.floor((ev.clientY - r.top) / r.height * n));
+      showTip(ev, fmt(F[cur].neurons[i][y * n + x]), `weight of neuron ${i} for pixel (${x}, ${y})`);
+    });
+    cv.addEventListener("pointerleave", hideTip);
+    neuronCanvases.push(cv);
+  });
+}
+
+function drawDigits() {
+  const f = F[cur];
+  D.examples.forEach(([pixels, target], i) => {
+    const t = thumbs[i], guess = best(f.probabilities[i]);
+    paint(t.cv, pixels, 1, false);
+    t.label.textContent = guess === target ? `${guess} ✓` : `${guess} ✗`;
+    t.b.setAttribute("aria-pressed", i === ex);
+    t.b.setAttribute("aria-label", `Image ${i + 1}: the model says ${guess}, it is ${target}`);
+  });
+  const [pixels, target] = D.examples[ex];
+  paint($("ex-img"), pixels, 1, false);
+  if (f.saliency) paint($("ex-sal"), f.saliency[ex], largest(f.saliency[ex]), true);
+  const bars = $("bars"), probs = f.probabilities[ex], guess = best(probs);
+  bars.textContent = "";
+  probs.forEach((p, k) => {
+    const cls = k === target ? "right" : "";
+    html("span", bars, k === target ? `${k} (right answer)` : String(k), cls);
+    const track = html("div", bars, undefined, "track");
+    html("div", track, undefined, "fill").style.width = (p * 100) + "%";
+    html("span", bars, (p * 100).toFixed(p < 0.0995 ? 1 : 0) + "%" + (k === guess ? " ← its answer" : ""), cls);
+  });
+  if (f.neurons) {
+    const scale = Math.max(...f.neurons.map(largest));
+    f.neurons.forEach((w, i) => paint(neuronCanvases[i], w, scale, true));
+  }
+}
+
+/* ---------- putting it together ---------- */
+const hasGraph = !!S, hasSurface = F.length && !!F[0].surface, hasDigits = !!D.examples;
+
+function show(i) {
+  cur = i;
+  $("slider").value = i;
+  $("readout").textContent = `step ${F[i].step} · loss ${fmt(F[i].loss)}` +
+    (F[i].accuracy === undefined ? "" : ` · ${Math.round(F[i].accuracy * 100)}% right`);
+  if (hasGraph && F[i].data) { drawGraph(); explain(); }
+  drawLoss();
+  if (hasDoctor) drawDoctor();
+  if (hasSurface) drawSurface();
+  if (hasDigits) drawDigits();
+}
+
+function stop() { clearInterval(timer); timer = null; $("play").textContent = "Play"; }
+$("play").addEventListener("click", () => {
+  if (timer) return stop();
+  if (cur === F.length - 1) show(0);
+  $("play").textContent = "Pause";
+  timer = setInterval(() => { cur === F.length - 1 ? stop() : show(cur + 1); }, 120);
+});
+$("slider").addEventListener("input", ev => { if (timer) stop(); show(+ev.target.value); });
+
+if (hasGraph) buildGraph(); else { $("graph-card").style.display = "none"; $("explain-card").style.display = "none"; }
+if (hasSurface) buildSurface(); else $("surface-card").style.display = "none";
+if (hasDigits) buildDigits(); else $("digits-row").style.display = "none";
+if (!hasGraph && !hasSurface && hasDigits) $("digits-row").prepend($("loss-card"));
+$("intro").textContent = "A recording of a model while it learned. Move the slider to replay it" +
+  (hasGraph ? "; click a box to see where its gradient comes from." : hasDigits ? "; click an image to look closer." : ".");
+if (!hasDoctor) $("doctor-row").style.display = "none";
+buildTimelines();
+buildLoss();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => show(cur));
+setTimeline(0);
+</script>
+</body>
+</html>
