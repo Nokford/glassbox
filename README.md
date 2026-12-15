@@ -255,4 +255,4 @@ zip -r glassbox.zip glassbox -x 'glassbox/.venv/*' '*/__pycache__/*' '*.DS_Store
 
 ## Licence
 
-[MIT](LICENSE).
+Copyright (c) 2026 Amir Nassar. All rights reserved.
