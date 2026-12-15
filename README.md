@@ -95,6 +95,10 @@ for step in range(500):
 To record a run, make a `Recorder`, call `record()` during training and
 `save_html()` at the end; the examples show how.
 
+The simplest whole program, recording included:
+
+![A program of 18 lines that trains a network on XOR, records each step and saves the page](docs/first-program.jpg)
+
 ### Going back
 
 `model.state()` gives the numbers of every parameter and
