@@ -1,4 +1,4 @@
-<img src="docs/logo.svg" width="72" alt="The glassbox logo: a box drawn in outline, with another inside it">
+<img src="docs/logo.svg" width="140" alt="The glassbox logo: a box drawn in outline, with another inside it">
 
 # glassbox
 
