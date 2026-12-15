@@ -1,3 +1,5 @@
+<img src="docs/logo.svg" width="72" alt="The glassbox logo: a box drawn in outline, with another inside it">
+
 # glassbox
 
 A small machine-learning framework that shows its own work.
