@@ -1,8 +1,8 @@
 <img src="docs/logo.svg" width="140" alt="The glassbox logo: a box drawn in outline, with another inside it">
 
-# glassbox
+# Glassbox
 
-A small machine-learning framework that shows its own work.
+A small machine-learning framework that shows its own work. 
 
 Most frameworks are black boxes: numbers go in, a trained model comes out,
 and what happened in between stays hidden. glassbox records every number a
@@ -121,7 +121,7 @@ other = rec.branch("learning rate 0.05", at_step=199)
 
 ### The doctor
 
-`Doctor` looks at the model during training and says what is going wrong:
+`Doctor` monitors the model during training and identifies when, where, and `what` went wrong.
 
 ```python
 doctor = Doctor(model, lr=0.1)
