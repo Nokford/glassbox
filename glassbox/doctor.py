@@ -51,12 +51,17 @@ class Doctor:
                           "message": message})
 
         layers = [layer.parameters() for layer in self.model.layers]
-        numbers = [x for ps in layers for p in ps for x in (p.data, p.grad)]
-        if not all(math.isfinite(x) for x in numbers + [loss]):
-            say("unstable", "",
+        # The first layer with a number that is not finite, counted from 1.
+        broken = next((i for i, ps in enumerate(layers, 1)
+                       if not all(math.isfinite(x) for p in ps
+                                  for x in (p.data, p.grad))), None)
+        if broken or not math.isfinite(loss):
+            say("unstable", f"layer {broken}" if broken else "",
                 "The loss, a parameter or a gradient is infinite or not a "
-                "number: the numbers have overflowed. Go back to before "
-                "this and lower the learning rate.")
+                "number: the numbers have overflowed. "
+                + (f"Layer {broken} is the first that has such a number. "
+                   if broken else "")
+                + "Go back to before this and lower the learning rate.")
             self.findings += found
             return found
 
@@ -76,10 +81,12 @@ class Doctor:
         if first:
             self._first_gradient = max(gradients)
         elif max(gradients) > EXPLODING * self._first_gradient > 0:
-            say("exploding gradients", "",
+            largest = gradients.index(max(gradients)) + 1
+            say("exploding gradients", f"layer {largest}",
                 f"The gradients are {max(gradients) / self._first_gradient:.3g} "
                 "times as large as at the first check, and each step is "
-                "larger than the last. Lower the learning rate.")
+                f"larger than the last. They are largest in layer {largest}. "
+                "Lower the learning rate.")
 
         for i, g in enumerate(gradients, 1):
             if g < VANISHING * max(gradients):
@@ -112,6 +119,21 @@ class Doctor:
 
         self.findings += found
         return found
+
+    def summary(self):
+        """Each problem once, in the order they began: a dict of "kind",
+        "where", "first" and "last" (the steps of the first and the last
+        check that found it), "times" (how many checks found it) and
+        "message" (what the first of them said).
+        """
+        problems = {}
+        for f in self.findings:
+            p = problems.setdefault((f["kind"], f["where"]), {
+                "kind": f["kind"], "where": f["where"], "first": f["step"],
+                "last": f["step"], "times": 0, "message": f["message"]})
+            p["last"] = f["step"]
+            p["times"] += 1
+        return list(problems.values())
 
     def _stuck(self, inputs):
         """Hidden neurons that answer the same for every input."""

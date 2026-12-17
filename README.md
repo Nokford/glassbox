@@ -145,6 +145,14 @@ Each finding says where and why in a sentence, and what to try. Given to
 `record()` as `findings`, they appear in the page, and the steps that have
 any are marked under the loss chart.
 
+A problem that lasts is found again at every check. `doctor.summary()`
+gives each problem once, with the step at which it began:
+
+```python
+for p in doctor.summary():
+    print(p["kind"], p["where"], "from step", p["first"], "to", p["last"])
+```
+
 The thresholds are rules of thumb, written at the top of
 `glassbox/doctor.py`. They were set on small networks like those of the
 examples: a finding is a place to look, not a proof, and a run without

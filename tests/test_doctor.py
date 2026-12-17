@@ -37,6 +37,26 @@ class DoctorTest(unittest.TestCase):
         self.assertEqual(sorted(first), ["kind", "message", "step", "where"])
         self.assertLessEqual(first["step"], 10)
 
+    def test_the_summary_has_each_problem_once_with_when_it_began(self):
+        doctor = self.train(MLP([2, 4, 1], seed=3), 1e-6, 20)   # checked at 0, 5, 10, 15
+        self.assertEqual(len(doctor.findings), 4)
+        (problem,) = doctor.summary()
+        self.assertEqual(
+            {k: problem[k] for k in ("kind", "where", "first", "last", "times")},
+            {"kind": "steps too small", "where": "", "first": 0, "last": 15,
+             "times": 4})
+        self.assertEqual(problem["message"], doctor.findings[0]["message"])
+
+    def test_the_summary_is_in_the_order_the_problems_began(self):
+        doctor = self.train(MLP([2, 4, 1], seed=3), 3.0, 40)
+        summary = doctor.summary()
+        firsts = [p["first"] for p in summary]
+        self.assertEqual(firsts, sorted(firsts))
+        keys = [(p["kind"], p["where"]) for p in summary]
+        self.assertEqual(len(keys), len(set(keys)))
+        self.assertEqual(sum(p["times"] for p in summary), len(doctor.findings))
+        self.assertEqual(Doctor(MLP([2, 4, 1]), 0.1).summary(), [])
+
     def test_a_learning_rate_far_too_low(self):
         doctor = self.train(MLP([2, 4, 1], seed=3), 1e-6, 20)
         self.assertEqual(kinds(doctor.findings), {"steps too small"})
@@ -57,6 +77,29 @@ class DoctorTest(unittest.TestCase):
                          {"unstable"})
         model.parameters()[0].data = math.nan
         self.assertEqual(kinds(Doctor(model, 0.1).check(0, 1.0)), {"unstable"})
+
+    def test_unstable_says_which_layer_overflowed_first(self):
+        # The loss alone: there is no layer to name.
+        found = self.check_once(MLP([2, 4, 1], seed=3), loss=math.inf)
+        self.assertEqual([f["where"] for f in found], [""])
+        for layer in (1, 2):
+            model = MLP([2, 4, 1], seed=3)
+            model.layers[layer - 1].parameters()[0].grad = math.inf
+            found = Doctor(model, 0.1).check(0, 1.0)
+            self.assertEqual([f["where"] for f in found], [f"layer {layer}"])
+            self.assertIn(f"Layer {layer} is the first", found[0]["message"])
+
+    def test_exploding_gradients_say_which_layer_has_the_largest(self):
+        model = MLP([2, 4, 1], seed=3)
+        doctor = Doctor(model, 0.1)
+        for p in model.parameters():
+            p.grad = 0.001
+        doctor.check(0, 1.0)                      # the first check: what to compare with
+        model.layers[1].parameters()[0].grad = 10.0
+        found = [f for f in doctor.check(1, 1.0)
+                 if f["kind"] == "exploding gradients"]
+        self.assertEqual([f["where"] for f in found], ["layer 2"])
+        self.assertIn("largest in layer 2", found[0]["message"])
 
     def test_training_that_blows_up_is_reported_and_does_not_crash(self):
         for activation in ("tanh", "relu"):

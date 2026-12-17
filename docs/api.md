@@ -149,10 +149,25 @@ It returns the findings of this check, a list of dicts, and adds them to
 | `message` | a sentence or two: what was seen, with its numbers, and what to try |
 
 The README has what each kind sees. When a number has overflowed, the one
-finding is `"unstable"` and nothing else is checked. The first check is
+finding is `"unstable"` and nothing else is checked; its `where` is the
+first layer that has such a number, or `""` when only the loss has. The
+`where` of "exploding gradients" is the layer whose gradients are the
+largest. The first check is
 what later ones are compared with: gradients are "exploding" against those
 of the first check, and "steps too large" is not reported at the first
 check, where it is usual.
+
+**`doctor.summary()`** gives each problem once, in the order they began. A
+problem is a `kind` in one `where`; one that lasts is in `doctor.findings`
+once for every check that found it.
+
+| Key | What it holds |
+| --- | --- |
+| `kind`, `where` | as in a finding |
+| `first` | the step of the first check that found it |
+| `last` | the step of the last check that found it |
+| `times` | how many checks found it |
+| `message` | what the first of them said |
 
 ## Recording
 
