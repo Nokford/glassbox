@@ -96,11 +96,13 @@ class Doctor:
                     "almost nothing reaches it, so it has stopped learning. "
                     "Often the neurons after it are stuck.")
 
-        moves = [self.lr * g / w if w else 0.0
+        # A layer of zeros has no size to compare its step with: it moves
+        # if it has a gradient, but by no share that can be called large.
+        moves = [self.lr * g / w if w else math.inf if g else 0.0
                  for g, w in zip(gradients, weights)]
         if not first:
             for i, move in enumerate(moves, 1):
-                if move > TOO_LARGE:
+                if TOO_LARGE < move < math.inf:
                     say("steps too large", f"layer {i}",
                         f"One step changes layer {i} by {move:.0%} of its "
                         "size. Steps this large overshoot; lower the "

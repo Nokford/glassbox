@@ -65,6 +65,15 @@ class DoctorTest(unittest.TestCase):
         mse([model(x) for x in XS], YS).backward()
         return Doctor(model, 0.1).check(0, loss, inputs=inputs)
 
+    def test_a_layer_of_zeros_that_has_gradients_is_not_called_still(self):
+        model = MLP([2, 4, 1], seed=3)
+        for p in model.layers[-1].parameters():
+            p.data = 0.0
+        loss = mse([model(x) for x in XS], YS)
+        loss.backward()
+        found = Doctor(model, 0.1).check(0, loss)
+        self.assertNotIn("steps too small", kinds(found))
+
     def test_a_loss_below_zero_is_not_called_rising(self):
         doctor = Doctor(MLP([2, 4, 1], seed=3), 0.1)
         for step, loss in enumerate((-1.0, -2.0, -0.5)):
