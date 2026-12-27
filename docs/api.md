@@ -179,7 +179,7 @@ page.
 | --- | --- |
 | `title` | the title of the page |
 | `points` | for a model of two inputs: `[[x, y, target], ...]`, drawn over the surface, with a target above 0 as a dot and others as a square |
-| `extent` | `(x_min, x_max, y_min, y_max)` of the surface |
+| `extent` | `(x_min, x_max, y_min, y_max)` of the surface; needed with `points` |
 | `examples` | for a model of images: `[[pixels, target], ...]`, where pixels are the numbers 0 to 1 of a square image, row by row |
 | `name` | the name of this timeline, shown when there are branches |
 

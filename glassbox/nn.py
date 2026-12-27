@@ -91,8 +91,9 @@ class MLP:
         if len(state) != len(parameters):
             raise ValueError(f"the state has {len(state)} numbers and the "
                              f"model {len(parameters)} parameters")
+        state = [float(data) for data in state]     # all of it, or none
         for p, data in zip(parameters, state):
-            p.data = float(data)
+            p.data = data
 
 
 def mse(predictions, targets):

@@ -2,11 +2,11 @@
 
 # Glassbox
 
-A small machine-learning framework that shows its own work. 
+**A small machine-learning framework that shows its own work.**
 
 Most frameworks are black boxes: numbers go in, a trained model comes out,
-and what happened in between stays hidden. glassbox records every number a
-model computes while it learns and writes one HTML page that replays it.
+and what happened in between stays hidden. **glassbox records every number a
+model computes while it learns and writes one HTML page that replays it.**
 In that page you can move through training step by step, click any number,
 and see how its gradient is put together by the chain rule.
 
@@ -16,10 +16,19 @@ It is written in plain Python with no dependencies.
 numbers, one at a time, where PyTorch and the like compute on whole arrays.
 That makes it far slower and limits it to small networks. However,
 it is the price of its purpose: every step of the calculation is a thing
-that you can play with, it can be recorded, drawn and clicked. It is a tool for seeing how
-learning works, not for training large models.
+that you can play with, it can be recorded, drawn and clicked. **It is a tool for seeing how
+learning works, not for training large models.**
 
 ## Try it
+
+It needs Python 3.9 or later and nothing else:
+
+```sh
+git clone https://github.com/Nokford/glassbox.git
+cd glassbox
+```
+
+Then, in that folder:
 
 ```sh
 python3 -m examples.moons     # two groups of points; writes out/moons.html
@@ -31,7 +40,7 @@ python3 -m unittest           # the tests
 
 ### Two moons
 
-A network of 5 neurons learns to tell two interleaved half-circles apart.
+**A network of 5 neurons learns to tell two interleaved half-circles apart.**
 It is small enough for its whole calculation to be drawn:
 
 - **The calculation for one example.** Every input, parameter and operation
@@ -44,8 +53,8 @@ It is small enough for its whole calculation to be drawn:
 
 ### Handwritten digits
 
-A network of 26 neurons learns to read digits of 8 by 8 pixels from 1200
-examples, and answers about 94% of 597 others right. Its calculation is
+**A network of 26 neurons learns to read digits of 8 by 8 pixels from 1200
+examples, and answers about 94% of 597 others right.** Its calculation is
 too large to draw (some 2,500 steps for one image), so the page shows it
 another way:
 
@@ -66,8 +75,8 @@ unchanged: 64 pixels of 0 to 16, then the digit.
 
 The first run of `examples/timetravel.py` has a learning rate that is too
 high. The doctor (below) reports that the loss starts to rise at step 130.
-The program then goes back to the model as it was at step 110 and trains
-on from there twice more: with a lower learning rate, which learns without
+**The program then goes back to the model as it was at step 110 and trains
+on from there twice more:** with a lower learning rate, which learns without
 a finding, and with a higher one, which blows up within 20 steps. The page
 shows the three timelines in one chart, and each can be chosen and replayed
 like any run.
@@ -104,8 +113,8 @@ The simplest whole program, recording included:
 ### Going back
 
 `model.state()` gives the numbers of every parameter and
-`model.load_state()` puts them back: keep the state at each step, and any
-step can be returned to. `recorder.branch(name, at_step)` gives a recorder
+`model.load_state()` puts them back: **keep the state at each step, and any
+step can be returned to.** `recorder.branch(name, at_step)` gives a recorder
 for what is trained from there, shown in the page as another timeline.
 
 ```python
@@ -121,7 +130,7 @@ other = rec.branch("learning rate 0.05", at_step=199)
 
 ### The doctor
 
-`Doctor` monitors the model during training and identifies when, where, and `what` went wrong.
+**`Doctor` monitors the model during training and identifies when, where, and `what` went wrong.**
 
 ```python
 doctor = Doctor(model, lr=0.1)
@@ -155,8 +164,8 @@ for p in doctor.summary():
 
 The thresholds are rules of thumb, written at the top of
 `glassbox/doctor.py`. They were set on small networks like those of the
-examples: a finding is a place to look, not a proof, and a run without
-findings is not proved healthy.
+examples: **a finding is a place to look, not a proof, and a run without
+findings is not proved healthy.**
 
 ## How it works
 
@@ -214,9 +223,9 @@ gradient of b = 2 * 1     = 2     one way to the result
 gradient of a = 3 * 1 + 1 = 4     two ways, added
 ```
 
-A network is thousands of such steps. The gradient of a parameter is the
+A network is thousands of such steps. **The gradient of a parameter is the
 sum, over every way from it to the loss, of the slopes multiplied along the
-way. The tests check each operation against a slope measured numerically,
+way.** The tests check each operation against a slope measured numerically,
 and check that sum directly.
 
 ## Tests
@@ -238,8 +247,8 @@ colours: every check passed.
 
 `tests/test_against_torch.py` runs the same calculations in glassbox and in
 PyTorch: each operation, a longer formula, and networks of two and three
-layers with both losses. Values and gradients agree to 10 decimal places.
-glassbox does not need PyTorch; without it these five tests are skipped.
+layers with both losses. **Values and gradients agree to 10 decimal places.**
+glassbox does not need PyTorch; without it these seven tests are skipped.
 
 ```sh
 python3 -m venv .venv
@@ -252,20 +261,11 @@ Every function and what it takes is in the [API](docs/api.md).
 ## Limits
 
 Values are single numbers, not arrays, so it is slow: the digits take
-half a minute to learn. It is fit for
+about a minute to learn. **It is fit for
 networks of tens of neurons, which is also the size at which what a model
-does can still be looked at whole.
+does can still be looked at whole.**
 
 There is one kind of layer, one optimizer and two losses.
-
-## Sharing it
-
-`.venv` (PyTorch, hundreds of megabytes) and the caches of Python are not
-part of the project. From the folder above this one:
-
-```sh
-zip -r glassbox.zip glassbox -x 'glassbox/.venv/*' '*/__pycache__/*' '*.DS_Store'
-```
 
 ## Licence
 

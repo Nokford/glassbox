@@ -172,6 +172,13 @@ class StateTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             MLP([1, 1]).load_state("ab")
 
+    def test_a_refused_state_leaves_the_model_as_it_was(self):
+        model = MLP([2, 4, 1])
+        before = model.state()
+        with self.assertRaises(ValueError):
+            model.load_state([9.0] * 16 + ["x"])
+        self.assertEqual(model.state(), before)
+
     def test_a_state_of_another_size_is_refused(self):
         with self.assertRaisesRegex(ValueError, "16 numbers"):
             MLP([2, 4, 1]).load_state([0.0] * 16)

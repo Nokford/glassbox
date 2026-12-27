@@ -63,6 +63,8 @@ class Recorder:
 
     def __init__(self, title="glassbox", points=None, extent=None,
                  examples=None, name="main"):
+        if points is not None and extent is None:
+            raise ValueError("points need the extent they are drawn in")
         self.title = title
         self.points = points      # [[x, y, target], ...] shown over the surface
         self.extent = extent

@@ -155,6 +155,10 @@ class TraceTest(unittest.TestCase):
         rec.record(0, Value(0.25))
         self.assertEqual(rec.frames[0]["loss"], 0.25)
 
+    def test_points_need_the_extent_they_are_drawn_in(self):
+        with self.assertRaisesRegex(ValueError, "extent"):
+            Recorder(points=[[0.0, 1.0, 1]])
+
     def test_steps_must_go_forward(self):
         rec = Recorder()
         rec.record(10, 1.0)
