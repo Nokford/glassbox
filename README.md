@@ -2,6 +2,8 @@
 
 # Glassbox
 
+[![tests](https://github.com/Nokford/glassbox/actions/workflows/tests.yml/badge.svg)](https://github.com/Nokford/glassbox/actions/workflows/tests.yml)
+
 **A small machine-learning framework that shows its own work.**
 
 Most frameworks are black boxes: numbers go in, a trained model comes out,
