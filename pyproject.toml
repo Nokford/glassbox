@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "A small machine-learning framework that shows its own work"
 readme = "README.md"
 requires-python = ">=3.9"
-license = {text = "All rights reserved"}
+license = {text = "MIT"}
 
 [tool.setuptools]
 packages = ["glassbox"]

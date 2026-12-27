@@ -269,4 +269,4 @@ There is one kind of layer, one optimizer and two losses.
 
 ## Licence
 
-Copyright (c) 2026 Amir Nassar. All rights reserved.
+MIT. Copyright (c) 2026 Amir Nassar. See [LICENSE](LICENSE).
