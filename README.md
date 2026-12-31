@@ -16,9 +16,9 @@ It is written in plain Python with no dependencies.
 
 **What it is for, and what it is not.** glassbox computes on single
 numbers, one at a time, where PyTorch and the like compute on whole arrays.
-That makes it far slower and limits it to small networks. However,
-it is the price of its purpose: every step of the calculation is a thing
-that you can play with, it can be recorded, drawn and clicked. **It is a tool for seeing how
+That makes it far slower and limits it to small networks. That is the
+price of its purpose: every step of the calculation can be recorded, drawn
+and clicked. **It is a tool for seeing how
 learning works, not for training large models.**
 
 ## Try it
@@ -39,6 +39,10 @@ python3 -m examples.timetravel  # a run that goes wrong, and two other ways on f
 open out/moons.html out/digits.html out/timetravel.html
 python3 -m unittest           # the tests
 ```
+
+`open` is the macOS command; on Linux use `xdg-open`, on Windows `start`,
+or open the files from the `out` folder in a browser. On Windows, Python
+is usually `python` rather than `python3`.
 
 ### Two moons
 
@@ -106,7 +110,8 @@ for step in range(500):
 ```
 
 To record a run, make a `Recorder`, call `record()` during training and
-`save_html()` at the end; the examples show how.
+`save_html()` at the end; the examples show how. Every function and what
+it takes is in the [API](docs/api.md).
 
 The simplest whole program, recording included:
 
@@ -132,9 +137,11 @@ other = rec.branch("learning rate 0.05", at_step=199)
 
 ### The doctor
 
-**`Doctor` monitors the model during training and identifies when, where, and `what` went wrong.**
+**`Doctor` monitors the model during training and identifies when, where, and what went wrong.**
 
 ```python
+from glassbox import Doctor
+
 doctor = Doctor(model, lr=0.1)
 ...
 loss.backward()
@@ -257,8 +264,6 @@ python3 -m venv .venv
 .venv/bin/pip install torch
 .venv/bin/python -m unittest
 ```
-
-Every function and what it takes is in the [API](docs/api.md).
 
 ## Limits
 
