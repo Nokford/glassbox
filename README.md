@@ -14,6 +14,9 @@ and see how its gradient is put together by the chain rule.
 
 It is written in plain Python with no dependencies.
 
+The website, [nokford.github.io](https://nokford.github.io/), has the
+documentation and three real recordings to open in the browser.
+
 **What it is for, and what it is not.** glassbox computes on single
 numbers, one at a time, where PyTorch and the like compute on whole arrays.
 That makes it far slower and limits it to small networks. That is the
