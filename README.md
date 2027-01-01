@@ -180,6 +180,30 @@ The thresholds are rules of thumb, written at the top of
 examples: **a finding is a place to look, not a proof, and a run without
 findings is not proved healthy.**
 
+#### How often it is right
+
+`python3 -m experiments.doctor` trains 1548 small networks for 300 steps,
+some healthy and some broken on purpose, and counts what the doctor says
+of each. **It finds every run that a learning rate too high has ruined,
+and nearly every run that is stuck; about one healthy run in six still
+gets a finding.**
+
+| | Found | In 0.1.0 |
+| --- | --- | --- |
+| Runs that ended worse than they began, the learning rate too high | 354 of 354 | 354 |
+| The same, found before the loss was ten times its start | 249 of 323 | 263 |
+| Runs that hardly moved, the learning rate too low | 348 of 348 | 237 |
+| Runs with a usual learning rate that did not learn | 51 of 62 | 11 |
+| Deep networks with tiny weights, which do not learn | 36 of 36 | 19 |
+| Neurons made dead or saturated | 216 of 216 | 216 |
+| Healthy runs that learned, and got a finding all the same | 65 of 370 | 156 |
+
+The last row leaves out "dead neuron", which 103 of those 370 runs had:
+the neurons were dead, and the runs learned without them. The thresholds
+were set on other runs of the same kind, with other seeds. The networks
+are of 4 to 16 hidden neurons and the tasks are three, so the numbers say
+nothing of larger ones.
+
 ## How it works
 
 ```
