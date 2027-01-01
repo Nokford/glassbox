@@ -157,8 +157,9 @@ findings = doctor.check(step, loss.data, inputs=xs)   # before opt.step()
 | loss rising | the loss is 1.5 times its lowest so far |
 | exploding gradients | the gradients are 100 times those of the first check |
 | vanishing gradients | a layer's gradients are a thousandth of another layer's |
-| steps too large | one step changes a layer by more than a tenth of its size |
+| steps too large | one step changes a layer by more than a tenth of its size, and the loss has gone up since the last check |
 | steps too small | one step changes every layer by less than 0.005%, while the loss has not halved |
+| loss stalled | the loss has fallen by less than 2% over 50 checks and has not halved |
 | dead neuron | a relu neuron that answers 0 for every input |
 | saturated neuron | a tanh neuron that answers beyond 0.99 or −0.99 for every input |
 

@@ -144,7 +144,7 @@ It returns the findings of this check, a list of dicts, and adds them to
 | Key | What it holds |
 | --- | --- |
 | `step` | the step given to `check()` |
-| `kind` | `"unstable"`, `"loss rising"`, `"exploding gradients"`, `"vanishing gradients"`, `"steps too large"`, `"steps too small"`, `"dead neuron"` or `"saturated neuron"` |
+| `kind` | `"unstable"`, `"loss rising"`, `"exploding gradients"`, `"vanishing gradients"`, `"steps too large"`, `"steps too small"`, `"loss stalled"`, `"dead neuron"` or `"saturated neuron"` |
 | `where` | `"layer 2"`, a neuron such as `"L1.n3"`, or `""` for the whole model |
 | `message` | a sentence or two: what was seen, with its numbers, and what to try |
 

@@ -14,6 +14,8 @@ RISING = 1.5         # the loss is this many times its lowest so far
 TOO_LARGE = 0.1      # a step moves a layer by this share of its size
 TOO_SMALL = 5e-5     # a step moves every layer by less than this share...
 NOT_LEARNED = 0.5    # ...while the loss is still this share of the first
+STALLED_CHECKS = 50  # over this many checks...
+STALLED = 0.02       # ...the loss has fallen by less than this share
 EXPLODING = 100      # gradients are this many times those of the first check
 VANISHING = 1e-3     # a layer's gradients are this share of the largest layer's
 SATURATED = 0.99     # a tanh neuron answers beyond this for every input
@@ -30,6 +32,7 @@ class Doctor:
         self.findings = []      # every finding so far
         self._lowest = math.inf
         self._first_loss = None
+        self._losses = []       # the loss at every check so far
         self._first_gradient = None
 
     def check(self, step, loss, inputs=None):
@@ -65,7 +68,8 @@ class Doctor:
             self.findings += found
             return found
 
-        if self._lowest > 0 and loss > RISING * self._lowest:
+        rising = self._lowest > 0 and loss > RISING * self._lowest
+        if rising:
             say("loss rising", "",
                 f"The loss is {loss:.3g}, {loss / self._lowest:.3g} times "
                 f"its lowest so far ({self._lowest:.3g}): training is going "
@@ -74,6 +78,7 @@ class Doctor:
         self._lowest = min(self._lowest, loss)
         if self._first_loss is None:
             self._first_loss = loss
+        self._losses.append(loss)
 
         gradients = [_size([p.grad for p in ps]) for ps in layers]
         weights = [_size([p.data for p in ps]) for ps in layers]
@@ -100,12 +105,15 @@ class Doctor:
         # if it has a gradient, but by no share that can be called large.
         moves = [self.lr * g / w if w else math.inf if g else 0.0
                  for g, w in zip(gradients, weights)]
-        if not first:
+        # A large step that lowered the loss was not too large: only those
+        # after which the loss is higher than at the check before count.
+        if not first and loss > self._losses[-2]:
             for i, move in enumerate(moves, 1):
                 if TOO_LARGE < move < math.inf:
                     say("steps too large", f"layer {i}",
                         f"One step changes layer {i} by {move:.0%} of its "
-                        "size. Steps this large overshoot; lower the "
+                        "size, and the loss has gone up since the last "
+                        "check. Steps this large overshoot; lower the "
                         "learning rate.")
         # Small steps are right once the model has learned: the gradients
         # are small near the bottom. They are a problem while it has not.
@@ -114,6 +122,15 @@ class Doctor:
                 f"One step changes no layer by more than {max(moves):.1g} "
                 f"of its size, and the loss is still {loss:.3g}: the model "
                 "is hardly moving. Raise the learning rate.")
+        elif (not rising and len(self._losses) > STALLED_CHECKS
+              and loss > NOT_LEARNED * self._first_loss
+              and (1 - STALLED) * self._losses[-1 - STALLED_CHECKS]
+              < loss <= self._losses[-1 - STALLED_CHECKS]):
+            say("loss stalled", "",
+                f"The loss has fallen by less than {STALLED:.0%} over the "
+                f"last {STALLED_CHECKS} checks and is still {loss:.3g}: the "
+                "model is stuck. Try a higher learning rate, another seed "
+                "or more neurons.")
 
         if inputs:
             for name, kind, message in self._stuck(inputs):

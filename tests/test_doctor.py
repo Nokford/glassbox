@@ -61,6 +61,25 @@ class DoctorTest(unittest.TestCase):
         doctor = self.train(MLP([2, 4, 1], seed=3), 1e-6, 20)
         self.assertEqual(kinds(doctor.findings), {"steps too small"})
 
+    def test_a_large_step_counts_only_when_the_loss_has_gone_up(self):
+        model = MLP([2, 4, 1], seed=3)
+        mse([model(x) for x in XS], YS).backward()
+        doctor = Doctor(model, 100.0)               # any step is large
+        doctor.check(0, 1.0)
+        self.assertEqual(kinds(doctor.check(1, 0.9)), set())
+        self.assertEqual(kinds(doctor.check(2, 1.0)), {"steps too large"})
+
+    def test_a_loss_that_no_longer_falls_is_called_stalled(self):
+        model = MLP([2, 4, 1], seed=3)
+        mse([model(x) for x in XS], YS).backward()
+        doctor = Doctor(model, 0.01)
+        for step in range(50):
+            self.assertEqual(doctor.check(step, 1.0), [])
+        (finding,) = doctor.check(50, 0.99)
+        self.assertEqual((finding["kind"], finding["where"]),
+                         ("loss stalled", ""))
+        self.assertEqual(doctor.check(51, 0.4), [])  # it has learned
+
     def check_once(self, model, loss=1.0, inputs=None):
         mse([model(x) for x in XS], YS).backward()
         return Doctor(model, 0.1).check(0, loss, inputs=inputs)
